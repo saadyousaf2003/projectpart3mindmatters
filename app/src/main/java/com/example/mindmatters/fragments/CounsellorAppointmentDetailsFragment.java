@@ -98,7 +98,7 @@ public class CounsellorAppointmentDetailsFragment extends Fragment {
             if (getActivity() instanceof CounsellorHomeActivity) {
                 ((CounsellorHomeActivity) getActivity()).openAppointmentsTab();
             }
-        }, 500);
+        }, 1500);
     }
 
     private void openIntakeForm(String appointmentId) {

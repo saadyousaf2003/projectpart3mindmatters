@@ -13,8 +13,11 @@ import com.example.mindmatters.R;
 import com.example.mindmatters.classes.Appointment;
 import com.example.mindmatters.utils.StudentBookingUtils;
 
+import java.time.LocalDate;
+import java.time.format.TextStyle;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * RecyclerView adapter that renders upcoming student appointments as simple cards.
@@ -48,10 +51,12 @@ public class AppointmentAdapter extends RecyclerView.Adapter<AppointmentAdapter.
     // Binds one appointment into the card row.
     public void onBindViewHolder(@NonNull AppointmentViewHolder holder, int position) {
         Appointment appointment = appointments.get(position);
+        LocalDate appointmentDate = LocalDate.parse(appointment.getAppointmentDate());
         holder.counsellorNameText.setText("Counsellor: " + appointment.getCounsellorName());
         holder.dateText.setText(appointment.getStartTime() + " - " + appointment.getEndTime());
-        holder.monthText.setText(appointment.getAppointmentDate().substring(5, 7));
-        holder.dayNumberText.setText(appointment.getAppointmentDate().substring(8, 10));
+        holder.monthText.setText(appointmentDate.getMonth()
+                .getDisplayName(TextStyle.SHORT, Locale.getDefault()).toUpperCase());
+        holder.dayNumberText.setText(String.valueOf(appointmentDate.getDayOfMonth()));
         holder.dayNameText.setText(StudentBookingUtils.buildAppointmentDateTime(
                 appointment.getAppointmentDate(),
                 appointment.getStartTime(),

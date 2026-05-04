@@ -128,7 +128,7 @@ public class StudentAppointmentDetailsFragment extends Fragment
             if (getActivity() instanceof StudentHomeActivity) {
                 ((StudentHomeActivity) getActivity()).openAppointmentsTab();
             }
-        }, 500);
+        }, 1500);
     }
 
     private void rescheduleAppointment(String appointmentId, String studentLockId, Bundle args) {
