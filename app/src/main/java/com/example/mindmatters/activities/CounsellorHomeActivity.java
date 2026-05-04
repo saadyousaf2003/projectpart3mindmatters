@@ -2,6 +2,8 @@ package com.example.mindmatters.activities;
 
 import android.content.res.ColorStateList;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -18,6 +20,9 @@ import com.example.mindmatters.fragments.CounsellorAppointmentsFragment;
 import com.example.mindmatters.fragments.CounsellorAvailabilityFragment;
 import com.example.mindmatters.fragments.CounsellorHomeFragment;
 import com.example.mindmatters.fragments.CounsellorProfileFragment;
+import com.example.mindmatters.fragments.NotificationsFragment;
+import com.example.mindmatters.utils.NotificationLogHelper;
+import com.google.firebase.auth.FirebaseAuth;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
 /**
@@ -25,6 +30,17 @@ import com.google.android.material.bottomnavigation.BottomNavigationView;
  */
 public class CounsellorHomeActivity extends AppCompatActivity {
     private BottomNavigationView bottomNavigationView;
+    private final Handler reminderHandler = new Handler(Looper.getMainLooper());
+    private final Runnable reminderRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (FirebaseAuth.getInstance().getCurrentUser() != null) {
+                NotificationLogHelper.createReminderLogsForUser(
+                        FirebaseAuth.getInstance().getCurrentUser().getUid(), "counsellor");
+            }
+            reminderHandler.postDelayed(this, 60_000);
+        }
+    };
 
     @Override
     // Sets up the counsellor shell activity and bottom navigation.
@@ -64,6 +80,18 @@ public class CounsellorHomeActivity extends AppCompatActivity {
         }
     }
 
+    @Override
+    protected void onStart() {
+        super.onStart();
+        reminderRunnable.run();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        reminderHandler.removeCallbacks(reminderRunnable);
+    }
+
     // Replaces the currently selected top-level tab fragment.
     private void replaceTopLevelFragment(Fragment fragment) {
         getSupportFragmentManager()
@@ -89,6 +117,10 @@ public class CounsellorHomeActivity extends AppCompatActivity {
         } else {
             bottomNavigationView.setSelectedItemId(R.id.navigation_appointments);
         }
+    }
+
+    public void openNotifications() {
+        openDetailFragment(NotificationsFragment.newInstance("counsellor"));
     }
 
     // Opens a detail fragment on the back stack.

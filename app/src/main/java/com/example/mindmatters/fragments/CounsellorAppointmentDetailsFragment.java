@@ -17,6 +17,7 @@ import com.example.mindmatters.R;
 import com.example.mindmatters.activities.CounsellorHomeActivity;
 import com.example.mindmatters.classes.Appointment;
 import com.example.mindmatters.utils.AppointmentHistoryHelper;
+import com.example.mindmatters.utils.NotificationLogHelper;
 import com.example.mindmatters.utils.StudentBookingUtils;
 import com.google.firebase.firestore.FirebaseFirestore;
 
@@ -87,6 +88,7 @@ public class CounsellorAppointmentDetailsFragment extends Fragment {
             return;
         }
 
+        NotificationLogHelper.createCancellationLog(appointment, "counsellor");
         AppointmentHistoryHelper.archiveAndDelete(appointmentId, "cancelled");
         String studentLockId = appointment.getStudentLockId();
         if (studentLockId != null && !studentLockId.isEmpty()) {

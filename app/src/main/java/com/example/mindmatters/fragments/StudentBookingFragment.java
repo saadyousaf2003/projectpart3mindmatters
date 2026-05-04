@@ -22,6 +22,8 @@ import com.example.mindmatters.adapters.BookingSlotAdapter;
 import com.example.mindmatters.classes.Appointment;
 import com.example.mindmatters.classes.Counsellor;
 import com.example.mindmatters.classes.Student;
+import com.example.mindmatters.utils.AppointmentHistoryHelper;
+import com.example.mindmatters.utils.NotificationLogHelper;
 import com.example.mindmatters.utils.StudentBookingUtils;
 import com.google.firebase.Timestamp;
 import com.google.firebase.auth.FirebaseAuth;
@@ -40,6 +42,7 @@ import java.util.Map;
  */
 public class StudentBookingFragment extends Fragment {
     private static final String ARG_COUNSELLOR = "arg_counsellor";
+    private static final String ARG_RESCHEDULED_APPOINTMENT = "arg_rescheduled_appointment";
 
     private final FirebaseFirestore db = FirebaseFirestore.getInstance();
     private final FirebaseAuth auth = FirebaseAuth.getInstance();
@@ -51,12 +54,22 @@ public class StudentBookingFragment extends Fragment {
     private TextView weekRangeText;
     private TextView noSlotsText;
     private Button confirmBookingButton;
+    private Appointment rescheduledAppointment;
 
     // Packs a counsellor into a booking fragment instance.
     public static StudentBookingFragment newInstance(Counsellor counsellor) {
         StudentBookingFragment fragment = new StudentBookingFragment();
         Bundle args = new Bundle();
         args.putSerializable(ARG_COUNSELLOR, counsellor);
+        fragment.setArguments(args);
+        return fragment;
+    }
+
+    public static StudentBookingFragment newInstanceForReschedule(Counsellor counsellor, Appointment originalAppointment) {
+        StudentBookingFragment fragment = new StudentBookingFragment();
+        Bundle args = new Bundle();
+        args.putSerializable(ARG_COUNSELLOR, counsellor);
+        args.putSerializable(ARG_RESCHEDULED_APPOINTMENT, originalAppointment);
         fragment.setArguments(args);
         return fragment;
     }
@@ -78,6 +91,7 @@ public class StudentBookingFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
         if (getArguments() != null) {
             counsellor = (Counsellor) getArguments().getSerializable(ARG_COUNSELLOR);
+            rescheduledAppointment = (Appointment) getArguments().getSerializable(ARG_RESCHEDULED_APPOINTMENT);
         }
         if (counsellor == null) {
             Toast.makeText(requireContext(), "Unable to load booking screen.", Toast.LENGTH_SHORT).show();
@@ -95,7 +109,7 @@ public class StudentBookingFragment extends Fragment {
         confirmBookingButton = view.findViewById(R.id.confirm_booking_button);
         RecyclerView slotsRecycler = view.findViewById(R.id.slots_recycler);
 
-        titleText.setText("Book with " + counsellor.getName());
+        titleText.setText((rescheduledAppointment == null ? "Book with " : "Reschedule with ") + counsellor.getName());
         specialityText.setText("Specialization: " + counsellor.getSpeciality());
         selectedWeekStart = StudentBookingUtils.getStartOfWeek(LocalDate.now());
         currentStudent = new Student();
@@ -233,6 +247,22 @@ public class StudentBookingFragment extends Fragment {
                              String studentLockId,
                              StudentBookingUtils.DisplaySlot selectedSlot,
                              String meetingMode) {
+        Appointment appointment = new Appointment();
+        appointment.setAppointmentId(appointmentId);
+        appointment.setStudentId(studentId);
+        appointment.setStudentName(studentName);
+        appointment.setCounsellorId(counsellor.getUserId());
+        appointment.setCounsellorName(counsellor.getName());
+        appointment.setCounsellorSpeciality(counsellor.getSpeciality());
+        appointment.setCounsellorImageUrl(counsellor.getProfileImageUrl());
+        appointment.setAppointmentDate(selectedSlot.getAppointmentDate());
+        appointment.setStartTime(selectedSlot.getStartTime());
+        appointment.setEndTime(selectedSlot.getEndTime());
+        appointment.setMeetingMode(meetingMode);
+        appointment.setStatus("BOOKED");
+        appointment.setStudentLockId(studentLockId);
+        appointment.setCreatedAt(Timestamp.now());
+
         db.runTransaction(transaction -> {
             if (transaction.get(appointmentRef).exists()) {
                 throw new IllegalStateException("This slot has already been booked.");
@@ -240,22 +270,6 @@ public class StudentBookingFragment extends Fragment {
             if (transaction.get(studentLockRef).exists()) {
                 throw new IllegalStateException("You already have an appointment at this time.");
             }
-
-            Appointment appointment = new Appointment();
-            appointment.setAppointmentId(appointmentId);
-            appointment.setStudentId(studentId);
-            appointment.setStudentName(studentName);
-            appointment.setCounsellorId(counsellor.getUserId());
-            appointment.setCounsellorName(counsellor.getName());
-            appointment.setCounsellorSpeciality(counsellor.getSpeciality());
-            appointment.setCounsellorImageUrl(counsellor.getProfileImageUrl());
-            appointment.setAppointmentDate(selectedSlot.getAppointmentDate());
-            appointment.setStartTime(selectedSlot.getStartTime());
-            appointment.setEndTime(selectedSlot.getEndTime());
-            appointment.setMeetingMode(meetingMode);
-            appointment.setStatus("BOOKED");
-            appointment.setStudentLockId(studentLockId);
-            appointment.setCreatedAt(Timestamp.now());
 
             Map<String, Object> lockData = new HashMap<>();
             lockData.put("appointmentId", appointmentId);
@@ -268,14 +282,42 @@ public class StudentBookingFragment extends Fragment {
             transaction.set(studentLockRef, lockData);
             return null;
         }).addOnSuccessListener(unused -> {
+            if (rescheduledAppointment == null) {
+                NotificationLogHelper.createBookingLogs(appointment);
+            } else {
+                finishReschedule(appointment);
+            }
             confirmBookingButton.setEnabled(true);
-            Toast.makeText(requireContext(), "Appointment booked successfully.", Toast.LENGTH_SHORT).show();
-            if (getActivity() instanceof StudentHomeActivity) {
-                ((StudentHomeActivity) getActivity()).openAppointmentsTab();
+            Toast.makeText(requireContext(),
+                    rescheduledAppointment == null ? "Appointment booked successfully." : "Appointment rescheduled successfully.",
+                    Toast.LENGTH_SHORT).show();
+            if (rescheduledAppointment == null) {
+                if (getActivity() instanceof StudentHomeActivity) {
+                    ((StudentHomeActivity) getActivity()).openAppointmentsTab();
+                }
+            } else {
+                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                    if (getActivity() instanceof StudentHomeActivity) {
+                        ((StudentHomeActivity) getActivity()).openAppointmentsTab();
+                    }
+                }, 1500);
             }
         }).addOnFailureListener(e -> {
             confirmBookingButton.setEnabled(true);
             Toast.makeText(requireContext(), e.getMessage(), Toast.LENGTH_SHORT).show();
         });
+    }
+
+    private void finishReschedule(Appointment newAppointment) {
+        NotificationLogHelper.createRescheduleLog(newAppointment);
+        if (rescheduledAppointment == null) return;
+        String oldAppointmentId = rescheduledAppointment.getAppointmentId();
+        if (oldAppointmentId != null && !oldAppointmentId.isEmpty()) {
+            AppointmentHistoryHelper.archiveAndDelete(oldAppointmentId, "rescheduled");
+        }
+        String oldStudentLockId = rescheduledAppointment.getStudentLockId();
+        if (oldStudentLockId != null && !oldStudentLockId.isEmpty()) {
+            db.collection("student_booking_locks").document(oldStudentLockId).delete();
+        }
     }
 }

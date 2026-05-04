@@ -70,6 +70,11 @@ public class StudentHomeFragment extends Fragment {
         chipsContainer = view.findViewById(R.id.filter_chips_container);
         chipsScroll = view.findViewById(R.id.filter_chips_scroll);
         Button filterButton = view.findViewById(R.id.filter_button);
+        view.findViewById(R.id.notifications_button).setOnClickListener(v -> {
+            if (getActivity() instanceof StudentHomeActivity) {
+                ((StudentHomeActivity) getActivity()).openNotifications();
+            }
+        });
 
         adapter = new CounsellorAdapter(new CounsellorAdapter.CounsellorActionListener() {
             @Override

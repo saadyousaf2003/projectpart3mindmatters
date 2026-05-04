@@ -13,6 +13,7 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.mindmatters.R;
+import com.example.mindmatters.utils.NotificationLogHelper;
 import com.google.firebase.Timestamp;
 import com.google.firebase.firestore.FirebaseFirestore;
 
@@ -124,6 +125,7 @@ public class AppointmentHistoryAdapter extends RecyclerView.Adapter<AppointmentH
                             .update(update)
                             .addOnSuccessListener(unused -> {
                                 item.put("feedback", feedback);
+                                NotificationLogHelper.createFeedbackSubmittedLog(docId, item);
                                 Toast.makeText(anchor.getContext(),
                                         "Feedback submitted.", Toast.LENGTH_SHORT).show();
                             })

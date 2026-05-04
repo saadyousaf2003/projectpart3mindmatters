@@ -17,6 +17,7 @@ import androidx.fragment.app.Fragment;
 import com.example.mindmatters.R;
 import com.example.mindmatters.activities.StudentHomeActivity;
 import com.example.mindmatters.classes.Appointment;
+import com.example.mindmatters.utils.NotificationLogHelper;
 import com.example.mindmatters.utils.StudentBookingUtils;
 import com.google.firebase.firestore.FirebaseFirestore;
 
@@ -33,7 +34,7 @@ public class StudentAppointmentDetailsFragment extends Fragment
     private static final String ARG_MEETING_MODE = "arg_meeting_mode";
     private static final String ARG_APPOINTMENT_ID = "arg_appointment_id";
     private static final String ARG_STUDENT_LOCK_ID = "arg_student_lock_id";
-    private static final String ARG_COUNSELLOR = "arg_counsellor";
+    private static final String ARG_APPOINTMENT = "arg_appointment";
     private final FirebaseFirestore db = FirebaseFirestore.getInstance();
 
     public static StudentAppointmentDetailsFragment newInstance(Appointment appointment) {
@@ -47,6 +48,7 @@ public class StudentAppointmentDetailsFragment extends Fragment
         args.putString(ARG_APPOINTMENT_ID, appointment.getAppointmentId());
         args.putString(ARG_STUDENT_LOCK_ID, appointment.getStudentLockId());
         args.putString("arg_counsellor_id", appointment.getCounsellorId());
+        args.putSerializable(ARG_APPOINTMENT, appointment);
         fragment.setArguments(args);
         return fragment;
     }
@@ -118,17 +120,16 @@ public class StudentAppointmentDetailsFragment extends Fragment
             Toast.makeText(requireContext(), "Unable to cancel — appointment ID missing.", Toast.LENGTH_SHORT).show();
             return;
         }
-        // Archive as cancelled FIRST, then delete lock
-        AppointmentHistoryHelper.archiveAndDelete(appointmentId, "cancelled");
-        if (!studentLockId.isEmpty()) {
-            db.collection("student_booking_locks").document(studentLockId).delete();
-        }
-        Toast.makeText(requireContext(), "Appointment cancelled.", Toast.LENGTH_SHORT).show();
-        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
-            if (getActivity() instanceof StudentHomeActivity) {
-                ((StudentHomeActivity) getActivity()).openAppointmentsTab();
-            }
-        }, 1500);
+        db.collection("appointments").document(appointmentId).get()
+                .addOnSuccessListener(document -> {
+                    Appointment appointment = document.toObject(Appointment.class);
+                    if (appointment != null) {
+                        appointment.setAppointmentId(document.getId());
+                        NotificationLogHelper.createCancellationLog(appointment, "student");
+                    }
+                    finishAppointmentRemoval(appointmentId, studentLockId, "cancelled");
+                })
+                .addOnFailureListener(e -> finishAppointmentRemoval(appointmentId, studentLockId, "cancelled"));
     }
 
     private void rescheduleAppointment(String appointmentId, String studentLockId, Bundle args) {
@@ -136,15 +137,40 @@ public class StudentAppointmentDetailsFragment extends Fragment
             Toast.makeText(requireContext(), "Unable to reschedule", Toast.LENGTH_SHORT).show();
             return;
         }
-        // Archive as rescheduled FIRST, then delete lock
-        AppointmentHistoryHelper.archiveAndDelete(appointmentId, "rescheduled");
+        db.collection("appointments").document(appointmentId).get()
+                .addOnSuccessListener(document -> {
+                    Appointment appointment = document.toObject(Appointment.class);
+                    if (appointment != null) {
+                        appointment.setAppointmentId(document.getId());
+                        openRescheduleBooking(args, appointment);
+                    } else {
+                        openRescheduleBooking(args, (Appointment) args.getSerializable(ARG_APPOINTMENT));
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    openRescheduleBooking(args, (Appointment) args.getSerializable(ARG_APPOINTMENT));
+                });
+    }
+
+    private void finishAppointmentRemoval(String appointmentId, String studentLockId, String finalStatus) {
+        AppointmentHistoryHelper.archiveAndDelete(appointmentId, finalStatus);
         if (!studentLockId.isEmpty()) {
             db.collection("student_booking_locks").document(studentLockId).delete();
         }
+        if ("cancelled".equals(finalStatus)) {
+            Toast.makeText(requireContext(), "Appointment cancelled.", Toast.LENGTH_SHORT).show();
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                if (getActivity() instanceof StudentHomeActivity) {
+                    ((StudentHomeActivity) getActivity()).openAppointmentsTab();
+                }
+            }, 1500);
+        }
+    }
 
+    private void openRescheduleBooking(Bundle args, Appointment originalAppointment) {
         String counsellorId = args.getString("arg_counsellor_id", "");
         if (counsellorId.isEmpty()) {
-            Toast.makeText(requireContext(), "Appointment cancelled. Please rebook from the home screen.", Toast.LENGTH_LONG).show();
+            Toast.makeText(requireContext(), "Unable to reschedule. Please rebook from the home screen.", Toast.LENGTH_LONG).show();
             if (getActivity() instanceof StudentHomeActivity) {
                 ((StudentHomeActivity) getActivity()).openAppointmentsTab();
             }
@@ -155,11 +181,11 @@ public class StudentAppointmentDetailsFragment extends Fragment
                     com.example.mindmatters.classes.Counsellor counsellor =
                             doc.toObject(com.example.mindmatters.classes.Counsellor.class);
                     if (counsellor != null && getActivity() instanceof StudentHomeActivity) {
-                        ((StudentHomeActivity) getActivity()).openBooking(counsellor);
+                        ((StudentHomeActivity) getActivity()).openRescheduleBooking(counsellor, originalAppointment);
                     }
                 })
                 .addOnFailureListener(e -> {
-                    Toast.makeText(requireContext(), "Cancelled. Please rebook from the home screen.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(requireContext(), "Unable to reschedule. Please rebook from the home screen.", Toast.LENGTH_LONG).show();
                     if (getActivity() instanceof StudentHomeActivity) {
                         ((StudentHomeActivity) getActivity()).openAppointmentsTab();
                     }
@@ -210,8 +236,10 @@ public class StudentAppointmentDetailsFragment extends Fragment
 
         db.collection("appointments").document(appointmentId)
                 .update(update)
-                .addOnSuccessListener(unused ->
-                        Toast.makeText(requireContext(), "Intake form submitted.", Toast.LENGTH_SHORT).show())
+                .addOnSuccessListener(unused -> {
+                    NotificationLogHelper.createIntakeSubmittedLog(appointmentId);
+                    Toast.makeText(requireContext(), "Intake form submitted.", Toast.LENGTH_SHORT).show();
+                })
                 .addOnFailureListener(e ->
                         Toast.makeText(requireContext(), "Failed to submit: " + e.getMessage(), Toast.LENGTH_SHORT).show());
     }

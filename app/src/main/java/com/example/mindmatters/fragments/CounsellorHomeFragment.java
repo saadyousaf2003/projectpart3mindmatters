@@ -52,6 +52,11 @@ public class CounsellorHomeFragment extends Fragment {
         RecyclerView recyclerView = view.findViewById(R.id.availability_recycler);
         progressBar = view.findViewById(R.id.availability_progress);
         emptyText = view.findViewById(R.id.empty_availability_text);
+        view.findViewById(R.id.notifications_button).setOnClickListener(v -> {
+            if (getActivity() instanceof CounsellorHomeActivity) {
+                ((CounsellorHomeActivity) getActivity()).openNotifications();
+            }
+        });
         adapter = new AvailabilityAdapter(new AvailabilityAdapter.AvailabilityActionListener() {
             @Override
             public void onEdit(int index, AvailableSlot slot) {
