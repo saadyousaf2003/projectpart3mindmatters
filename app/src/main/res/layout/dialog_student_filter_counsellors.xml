@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="20dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Meeting Mode"
+        android:textStyle="bold"
+        android:textColor="#3A7C98"
+        android:textSize="14sp"
+        android:layout_marginBottom="6dp"/>
+
+    <CheckBox
+        android:id="@+id/filter_online"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Online"/>
+
+    <CheckBox
+        android:id="@+id/filter_in_person"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="In Person"/>
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Gender"
+        android:textStyle="bold"
+        android:textColor="#3A7C98"
+        android:textSize="14sp"
+        android:layout_marginTop="14dp"
+        android:layout_marginBottom="6dp"/>
+
+    <CheckBox
+        android:id="@+id/filter_male"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Male"/>
+
+    <CheckBox
+        android:id="@+id/filter_female"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Female"/>
+
+    <CheckBox
+        android:id="@+id/filter_gender_other"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Other"/>
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Minimum Experience (years)"
+        android:textStyle="bold"
+        android:textColor="#3A7C98"
+        android:textSize="14sp"
+        android:layout_marginTop="14dp"
+        android:layout_marginBottom="6dp"/>
+
+    <EditText
+        android:id="@+id/filter_min_experience"
+        android:layout_width="80dp"
+        android:layout_height="wrap_content"
+        android:hint="e.g. 3"
+        android:inputType="number"
+        android:maxLength="2"/>
+
+</LinearLayout>
